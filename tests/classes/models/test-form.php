@@ -7,6 +7,51 @@ class MW_WP_Form_Form_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * datepicker / monthpicker のオプションは script 要素内で安全な JSON として出力されること。
+	 *
+	 * @test
+	 * @group picker
+	 */
+	public function picker_options_are_output_as_safe_json() {
+		$Form = new MW_WP_Form_Form();
+		$js   = json_encode(
+			array(
+				'dateFormat' => "yy</script><b>'&\"",
+				'changeYear' => 'true',
+			)
+		);
+
+		foreach ( array( 'datepicker', 'monthpicker' ) as $method ) {
+			$html = $Form->$method( 'name-1', array( 'js' => $js ) );
+			preg_match( '/<script[^>]*>(.*)<\/script>/s', $html, $matches );
+			$this->assertNotEmpty( $matches, $method );
+			$script = $matches[1];
+			$this->assertStringNotContainsString( '<', $script, $method );
+			$this->assertStringNotContainsString( '>', $script, $method );
+			$this->assertStringNotContainsString( "'&", $script, $method );
+			$this->assertStringContainsString( '"changeYear":"true"', $script, $method );
+
+			preg_match( '/\.(?:datepicker|MonthPicker)\((\{.*?\})\);/s', $script, $json );
+			$this->assertSame(
+				array(
+					'dateFormat' => "yy</script><b>'&\"",
+					'changeYear' => 'true',
+				),
+				json_decode( $json[1], true ),
+				$method
+			);
+		}
+
+		// js 属性の書式（JSON 以外）も受け付けること
+		$html = $Form->datepicker( 'name-1', array( 'js' => 'showMonthAfterYear: true, changeYear: false' ) );
+		$this->assertStringContainsString( '{"showMonthAfterYear":true,"changeYear":false}', $html );
+
+		// 空の場合
+		$html = $Form->monthpicker( 'name-1', array( 'js' => '' ) );
+		$this->assertStringContainsString( '.MonthPicker({});', $html );
+	}
+
+	/**
 	 * @test
 	 * @group separator
 	 */

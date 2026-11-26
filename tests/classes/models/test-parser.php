@@ -278,6 +278,92 @@ class MW_WP_Form_Parser_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * 投稿のプロパティ・カスタムフィールドの値は HTML としてエスケープされ、
+	 * ショートコードのブラケットも無効化された状態で差し込まれること。
+	 *
+	 * @test
+	 * @group replace_for_page
+	 */
+	public function replace_for_page__escapes_post_property() {
+		$form_id = $this->_create_form();
+		$Setting = new MW_WP_Form_Setting( $form_id );
+		$Parser  = new MW_WP_Form_Parser( $Setting );
+
+		$title   = 'A [caption]x[/caption] "B" <b>C</b>';
+		$post_id = $this->factory->post->create(
+			array(
+				'post_type'   => 'post',
+				'post_status' => 'publish',
+			)
+		);
+		// wp_insert_post のフィルターを通さずに値を設定する。
+		global $wpdb;
+		$wpdb->update( $wpdb->posts, array( 'post_title' => $title ), array( 'ID' => $post_id ) );
+		clean_post_cache( $post_id );
+		update_post_meta( $post_id, 'field-1', $title );
+		update_post_meta( $post_id, 'field-2', array( 'a' => 'b' ) );
+
+		$content  = '[mwform_hidden name="t" value="{post_title}"]|{field-1}|{field-2}|{post_category}';
+		$expected = '[mwform_hidden name="t" value="A &#91;caption&#93;x&#91;/caption&#93; &quot;B&quot; &lt;b&gt;C&lt;/b&gt;"]'
+			. '|A &#91;caption&#93;x&#91;/caption&#93; &quot;B&quot; &lt;b&gt;C&lt;/b&gt;||';
+
+		// 投稿のクエリ文字列を有効化しているとき
+		$Setting->set( 'querystring', 1 );
+		$this->go_to( home_url( '?post_id=' . $post_id ) );
+		$this->assertEquals( $expected, $Parser->replace_for_page( $content ) );
+
+		// 表示中の投稿を参照するとき
+		$Setting->set( 'querystring', 0 );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->assertEquals( $expected, $Parser->replace_for_page( $content ) );
+
+		// 実際に do_shortcode を通したとき、差し込んだ値の中のショートコードは実行されないこと
+		$executed = 0;
+		add_shortcode( 'caption', function() use ( &$executed ) {
+			$executed++;
+			return '';
+		} );
+		add_shortcode( 'mwform_hidden', function( $atts ) {
+			return '<input type="hidden" value="' . esc_attr( $atts['value'] ) . '">';
+		} );
+		$output = do_shortcode( $Parser->replace_for_page( $content ) );
+		$this->assertSame( 0, $executed );
+		$this->assertStringNotContainsString( '<b>', $output );
+		preg_match( '/value="([^"]*)"/', $output, $value );
+		$this->assertSame( $title, html_entity_decode( $value[1], ENT_QUOTES ) );
+		remove_shortcode( 'caption' );
+		remove_shortcode( 'mwform_hidden' );
+
+		// 通常の値・記号は表示上変わらないこと
+		wp_update_post( array( 'ID' => $post_id, 'post_title' => 'Tom & Jerry' ) );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->assertEquals( 'Tom &amp; Jerry', $Parser->replace_for_page( '{post_title}' ) );
+	}
+
+	/**
+	 * ログインユーザーのプロパティも同様にエスケープされること。
+	 *
+	 * @test
+	 * @group replace_for_page
+	 */
+	public function replace_for_page__escapes_user_property() {
+		$form_id = $this->_create_form();
+		$Setting = new MW_WP_Form_Setting( $form_id );
+		$Parser  = new MW_WP_Form_Parser( $Setting );
+
+		$user_id = $this->factory->user->create();
+		global $wpdb;
+		$wpdb->update( $wpdb->users, array( 'display_name' => '[caption]x[/caption] "A"' ), array( 'ID' => $user_id ) );
+		clean_user_cache( $user_id );
+		wp_set_current_user( $user_id );
+
+		$this->assertEquals(
+			'&#91;caption&#93;x&#91;/caption&#93; &quot;A&quot;',
+			$Parser->replace_for_page( '{display_name}' )
+		);
+	}
+
+	/**
 	 * @test
 	 * @group search
 	 */
