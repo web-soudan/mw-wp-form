@@ -16,8 +16,6 @@
 />
 <script type="text/javascript">
 jQuery(function($) {
-	$("input[name='<?php echo esc_js( $name ); ?>']").datepicker({
-		<?php echo trim( $js, '{}' ); ?>
-	});
+	$("input[name='<?php echo esc_js( $name ); ?>']").datepicker(<?php echo $js; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON normalized in MW_WP_Form_Form. ?>);
 });
 </script>

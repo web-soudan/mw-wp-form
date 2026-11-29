@@ -838,6 +838,31 @@ class MW_WP_Form_Form {
 	}
 
 	/**
+	 * Normalize options of datepicker and monthpicker to JSON that is safe to output in a script element.
+	 *
+	 * @param string|array $js Options (JSON or the format of js attribute).
+	 * @return string
+	 */
+	protected function _normalize_picker_js( $js ) {
+		if ( is_array( $js ) ) {
+			$options = $js;
+		} else {
+			$options = json_decode( (string) $js, true );
+			if ( ! is_array( $options ) ) {
+				$Json_Parser = new MW_WP_Form_Json_Parser( (string) $js );
+				$options     = json_decode( $Json_Parser->create_json(), true );
+			}
+		}
+
+		if ( ! is_array( $options ) ) {
+			$options = array();
+		}
+
+		$json = wp_json_encode( (object) $options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		return $json ? $json : '{}';
+	}
+
+	/**
 	 * Return datepicker.
 	 *
 	 * @param string $name    Field name.
@@ -860,6 +885,8 @@ class MW_WP_Form_Form {
 				'name' => $name,
 			)
 		);
+
+		$options['js'] = $this->_normalize_picker_js( $options['js'] );
 
 		return $this->remove_newline_space(
 			$this->_render( 'datepicker', $options )
@@ -889,6 +916,8 @@ class MW_WP_Form_Form {
 				'name' => $name,
 			)
 		);
+
+		$options['js'] = $this->_normalize_picker_js( $options['js'] );
 
 		return $this->remove_newline_space(
 			$this->_render( 'monthpicker', $options )
