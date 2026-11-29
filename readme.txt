@@ -5,7 +5,7 @@ Tags: plugin, form, confirm, preview, shortcode, mail, chart, graph, html, conta
 Requires at least: 6.0
 Requires PHP: 8.0
 Tested up to: 6.4
-Stable tag: 5.1.9
+Stable tag: 5.1.10
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,6 +87,9 @@ Do you have questions or issues with MW WP Form? Use these support channels appr
 * Changed Removed [mwform_file] and [mwform_image] from the form tag generator
 * Changed Updated the admin notice for forms using [mwform_file] / [mwform_image]
 * Fixed PHP 8.4 deprecation notice for an implicitly nullable parameter in the validation rule base class. Thanks to mohsenny.
+
+= 5.1.10 =
+* Security Tighten output escaping in form rendering
 
 = 5.1.9 =
 * Security Hardened session handling

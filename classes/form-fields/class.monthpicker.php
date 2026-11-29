@@ -75,7 +75,7 @@ class MW_WP_Form_Field_Monthpicker extends MW_WP_Form_Abstract_Form_Field {
 			'jquery-ui-monthpicker',
 			untrailingslashit( plugin_dir_url( 'mw-wp-form/mw-wp-form.php' ) ) . '/js/jquery-ui-month-picker/MonthPicker.min.js',
 			array( 'jquery', 'jquery-ui-button', 'jquery-ui-datepicker' ),
-			$ui->ver,
+			$ui->ver . '-' . filemtime( __DIR__ . '/../../js/jquery-ui-month-picker/MonthPicker.min.js' ),
 			true
 		);
 
