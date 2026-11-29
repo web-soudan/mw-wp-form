@@ -202,15 +202,31 @@ class MW_WP_Form_Parser {
 		}
 
 		if ( isset( $post->$meta_key ) ) {
-			return $post->$meta_key;
+			return static::_escape_for_page( $post->$meta_key );
 		}
 
 		$post_meta = get_post_meta( $post->ID, $meta_key, true );
-		if ( is_array( $post_meta ) ) {
+		return static::_escape_for_page( $post_meta );
+	}
+
+	/**
+	 * Escape a value that is embedded into the form content of input and confirm page.
+	 * The form content is parsed by do_shortcode() after the replacement,
+	 * so the value is escaped as HTML and shortcode brackets are neutralized.
+	 *
+	 * @param mixed $value Value.
+	 * @return string|null
+	 */
+	protected static function _escape_for_page( $value ) {
+		if ( is_null( $value ) || ! is_scalar( $value ) ) {
 			return;
 		}
 
-		return $post_meta;
+		return str_replace(
+			array( '[', ']' ),
+			array( '&#91;', '&#93;' ),
+			esc_html( (string) $value )
+		);
 	}
 
 	/**
@@ -233,13 +249,16 @@ class MW_WP_Form_Parser {
 		if ( ! empty( $user ) ) {
 			$content = str_replace(
 				$search,
-				array(
-					$user->get( 'ID' ),
-					$user->get( 'user_login' ),
-					$user->get( 'user_email' ),
-					$user->get( 'user_url' ),
-					$user->get( 'user_registered' ),
-					$user->get( 'display_name' ),
+				array_map(
+					array( __CLASS__, '_escape_for_page' ),
+					array(
+						$user->get( 'ID' ),
+						$user->get( 'user_login' ),
+						$user->get( 'user_email' ),
+						$user->get( 'user_url' ),
+						$user->get( 'user_registered' ),
+						$user->get( 'display_name' ),
+					)
 				),
 				$content
 			);
