@@ -529,4 +529,15 @@ class MWF_Functions {
 			esc_attr( $attribute_value )
 		);
 	}
+
+	/**
+	 * Replace square brackets with character references so that they are displayed as text.
+	 * &#91; and &#93; are not used because do_shortcode() turns them back into brackets.
+	 *
+	 * @param string $string String.
+	 * @return string
+	 */
+	public static function escape_brackets( $string ) {
+		return str_replace( array( '[', ']' ), array( '&#091;', '&#093;' ), $string );
+	}
 }

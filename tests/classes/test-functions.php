@@ -253,4 +253,14 @@ class MWF_Functions_Test extends WP_UnitTestCase {
 		$this->assertEquals( 'name-1=""', MWF_Functions::generate_input_attribute( 'name-1', '' ) );
 		$this->assertNull( MWF_Functions::generate_input_attribute( 'name-1', null ) );
 	}
+
+	/**
+	 * @test
+	 * @group escape_brackets
+	 */
+	public function escape_brackets() {
+		$this->assertSame( '&#091;a&#093; &#091;/a&#093;', MWF_Functions::escape_brackets( '[a] [/a]' ) );
+		$this->assertSame( 'value-1', MWF_Functions::escape_brackets( 'value-1' ) );
+		$this->assertSame( '&#091;a&#093;', do_shortcode( MWF_Functions::escape_brackets( '[a]' ) ) );
+	}
 }

@@ -66,6 +66,23 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Render the page through do_shortcode() like the_content does.
+	 *
+	 * @param callable $render     Function that returns the output of [mwform_formkey].
+	 * @param bool     $run_twice  Whether to run do_shortcode() again on the result (e.g. by a theme).
+	 * @return string
+	 */
+	protected function _render_in_content( $render, $run_twice = false ) {
+		add_shortcode( 'mwform_test_formkey', $render );
+		$html = do_shortcode( '<p>[mwform_test_formkey]</p>' );
+		if ( $run_twice ) {
+			$html = do_shortcode( $html );
+		}
+		remove_shortcode( 'mwform_test_formkey' );
+		return $html;
+	}
+
+	/**
 	 * Add a pre_kses filter that changes the content.
 	 */
 	protected function _add_pre_kses_filter() {
@@ -109,7 +126,7 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 		foreach ( $this->_values_with_brackets() as $value ) {
 			$html = $this->_render_complete_page( 'Reference: {name-1}', $value );
 			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
-			$this->assertMatchesRegularExpression( '/Reference: &#0?91;/', $html );
+			$this->assertMatchesRegularExpression( '/Reference: &(#091|#x5b);/', $html );
 			$this->assertStringContainsString( '<!-- end .mw_wp_form --></div>', $html );
 			$this->assertStringNotContainsString( '[', $html );
 		}
@@ -127,8 +144,49 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 		foreach ( $this->_values_with_brackets() as $value ) {
 			$html = $this->_render_complete_page( 'Reference: {name-1}', $value );
 			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
-			$this->assertMatchesRegularExpression( '/Reference: &#0?91;/', $html );
+			$this->assertMatchesRegularExpression( '/Reference: &(#091|#x5b);/', $html );
 			$this->assertStringNotContainsString( '[', $html );
+		}
+	}
+
+	/**
+	 * Brackets in values are displayed as text when the page is rendered in the content.
+	 *
+	 * @test
+	 * @group complete_page
+	 */
+	public function complete_page__brackets_in_value_in_content() {
+		foreach ( array( false, true ) as $run_twice ) {
+			foreach ( array_merge( $this->_values_with_brackets(), array( '&lbrack;mwform_test_sample&rbrack;' ) ) as $value ) {
+				$html = $this->_render_in_content(
+					function () use ( $value ) {
+						return $this->_render_complete_page( 'Reference: {name-1}', $value );
+					},
+					$run_twice
+				);
+				$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
+				$this->assertStringNotContainsString( '[', $html );
+				$this->assertStringContainsString( 'class="mw_wp_form mw_wp_form_complete"', $html );
+			}
+		}
+	}
+
+	/**
+	 * Brackets written in the complete message are displayed as text when the page is rendered in the content.
+	 *
+	 * @test
+	 * @group complete_page
+	 */
+	public function complete_page__brackets_in_message_in_content() {
+		foreach ( array( false, true ) as $run_twice ) {
+			$html = $this->_render_in_content(
+				function () {
+					return $this->_render_complete_page( '[mwform_test_sample] {name-1}', 'value-1' );
+				},
+				$run_twice
+			);
+			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
+			$this->assertStringContainsString( '&#091;mwform_test_sample&#093; value-1', $html );
 		}
 	}
 
@@ -140,6 +198,9 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 			'[mwform_test_sample]',
 			'[/mwform_complete_message][mwform_test_sample]',
 			'[mwform_test_sample][/mwform_test_sample]',
+			'&#91;/mwform_complete_message&#93;&#91;mwform_test_sample&#93;',
+			'&#x5b;/mwform_complete_message&#x5d;&#x5b;mwform_test_sample&#x5d;',
+			'&#091;mwform_test_sample&#093;',
 		);
 	}
 }

@@ -126,10 +126,7 @@ class MW_WP_Form_Exec_Shortcode {
 
 		// Shortcodes in the complete message are not processed, so all brackets are displayed as text.
 		if ( $is_complete_page ) {
-			$content = sprintf(
-				'[mwform_complete_message]%s[/mwform_complete_message]',
-				str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $content )
-			);
+			return $this->_mwform_complete_message( array(), MWF_Functions::escape_brackets( $content ) );
 		}
 
 		return do_shortcode( $content );
