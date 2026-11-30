@@ -149,6 +149,11 @@ class MW_WP_Form_Exec_Shortcode {
 			$old_confirm_class  = $this->_get_old_confirm_class();
 			$class_by_style     = $this->_get_class_by_style();
 
+			// Brackets in the values are displayed as text.
+			$form_html = MWF_Functions::escape_brackets_in_html(
+				$Form->start() . do_shortcode( $content ) . $upload_file_hidden . $Form->end()
+			);
+
 			return sprintf(
 				'<div id="mw_wp_form_%s" class="mw_wp_form mw_wp_form_%s %s">
 					%s
@@ -156,7 +161,7 @@ class MW_WP_Form_Exec_Shortcode {
 				esc_attr( $this->form_key ),
 				esc_attr( $this->view_flg . ' ' . $old_confirm_class ),
 				$class_by_style,
-				$Form->start() . do_shortcode( $content ) . $upload_file_hidden . $Form->end()
+				$form_html
 			);
 		}
 	}

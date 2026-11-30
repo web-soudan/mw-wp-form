@@ -66,6 +66,31 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Render the input or confirm page with the given values.
+	 *
+	 * @param string $view_flg input|confirm.
+	 * @param string $value    Value of name-1 and name-2.
+	 * @return string
+	 */
+	protected function _render_form_page( $view_flg, $value ) {
+		wp_update_post(
+			array(
+				'ID'           => $this->form_id,
+				'post_content' => '[mwform_text name="name-1"] [mwform_textarea name="name-2"] [mwform_hidden name="name-3"]',
+			)
+		);
+
+		$Data = MW_WP_Form_Data::connect( $this->form_key );
+		$Data->set( 'name-1', $value );
+		$Data->set( 'name-2', $value );
+		$Data->set( 'name-3', $value );
+		$Data->set_view_flg( $view_flg );
+
+		$Exec_Shortcode = new MW_WP_Form_Exec_Shortcode();
+		return $Exec_Shortcode->initialize( array( 'key' => $this->form_id ) );
+	}
+
+	/**
 	 * Render the page through do_shortcode() like the_content does.
 	 *
 	 * @param callable $render     Function that returns the output of [mwform_formkey].
@@ -187,6 +212,36 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 			);
 			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
 			$this->assertStringContainsString( '&#091;mwform_test_sample&#093; value-1', $html );
+		}
+	}
+
+	/**
+	 * Brackets in values are displayed as text on the input and confirm page.
+	 *
+	 * @test
+	 * @group form_page
+	 */
+	public function form_page__brackets_in_value_in_content() {
+		foreach ( array( 'input', 'confirm' ) as $view_flg ) {
+			foreach ( array( false, true ) as $run_twice ) {
+				foreach ( array( '[mwform_test_sample]', '[mwform_test_sample][/mwform_test_sample]' ) as $value ) {
+					$html = $this->_render_in_content(
+						function () use ( $view_flg, $value ) {
+							return $this->_render_form_page( $view_flg, $value );
+						},
+						$run_twice
+					);
+					$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
+					$this->assertStringContainsString( 'class="mw_wp_form mw_wp_form_' . $view_flg, $html );
+					$this->assertStringContainsString( 'value="&#091;mwform_test_sample&#093;', $html );
+					$this->assertStringNotContainsString( '[', $html );
+					if ( 'confirm' === $view_flg ) {
+						$this->assertMatchesRegularExpression( '@<p>&#091;mwform_test_sample&#093;(&#091;/mwform_test_sample&#093;)?\s*<input type="hidden" name="name-1"@', $html );
+					} else {
+						$this->assertMatchesRegularExpression( '@<textarea[^>]*>&#091;mwform_test_sample&#093;@', $html );
+					}
+				}
+			}
 		}
 	}
 

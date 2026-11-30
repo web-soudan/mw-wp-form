@@ -540,4 +540,25 @@ class MWF_Functions {
 	public static function escape_brackets( $string ) {
 		return str_replace( array( '[', ']' ), array( '&#091;', '&#093;' ), $string );
 	}
+
+	/**
+	 * Replace square brackets in HTML with character references so that they are displayed as text.
+	 * The contents of script and style elements are not changed.
+	 *
+	 * @param string $html HTML.
+	 * @return string
+	 */
+	public static function escape_brackets_in_html( $html ) {
+		$chunks = preg_split( '@(<script\b.*?</script\s*>|<style\b.*?</style\s*>)@is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( false === $chunks ) {
+			return $html;
+		}
+
+		foreach ( $chunks as $i => $chunk ) {
+			if ( 0 === $i % 2 ) {
+				$chunks[ $i ] = static::escape_brackets( $chunk );
+			}
+		}
+		return implode( '', $chunks );
+	}
 }

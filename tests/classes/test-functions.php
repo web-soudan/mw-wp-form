@@ -263,4 +263,20 @@ class MWF_Functions_Test extends WP_UnitTestCase {
 		$this->assertSame( 'value-1', MWF_Functions::escape_brackets( 'value-1' ) );
 		$this->assertSame( '&#091;a&#093;', do_shortcode( MWF_Functions::escape_brackets( '[a]' ) ) );
 	}
+
+	/**
+	 * @test
+	 * @group escape_brackets_in_html
+	 */
+	public function escape_brackets_in_html() {
+		$this->assertSame(
+			'<p>&#091;a&#093;</p><input name="a&#091;data&#093;" value="&#091;b&#093;" />',
+			MWF_Functions::escape_brackets_in_html( '<p>[a]</p><input name="a[data]" value="[b]" />' )
+		);
+		$this->assertSame(
+			'&#091;a&#093;<script>var a = [1];</script>&#091;b&#093;<STYLE>a[href] {}</STYLE>&#091;c&#093;',
+			MWF_Functions::escape_brackets_in_html( '[a]<script>var a = [1];</script>[b]<STYLE>a[href] {}</STYLE>[c]' )
+		);
+		$this->assertSame( 'value-1', MWF_Functions::escape_brackets_in_html( 'value-1' ) );
+	}
 }
