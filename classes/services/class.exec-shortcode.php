@@ -87,6 +87,8 @@ class MW_WP_Form_Exec_Shortcode {
 
 		do_action( 'mwform_before_load_content_' . $this->form_key );
 
+		$is_complete_page = false;
+
 		if ( $this->_is_direct_access() ) {
 			$content = $this->_get_direct_access_error_page_content();
 		} elseif ( $this->Data->get_send_error() ) {
@@ -96,7 +98,8 @@ class MW_WP_Form_Exec_Shortcode {
 		} elseif ( 'confirm' === $this->view_flg ) {
 			$content = $this->_get_confirm_page_content();
 		} elseif ( 'complete' === $this->view_flg ) {
-			$content = $this->_get_complete_page_content();
+			$content          = $this->_get_complete_page_content();
+			$is_complete_page = true;
 		} else {
 			$content = '';
 		}
@@ -120,6 +123,14 @@ class MW_WP_Form_Exec_Shortcode {
 
 		// Sanitizes content for allowed HTML tags for post content.
 		$content = wp_kses_post( $content );
+
+		// Shortcodes in the complete message are not processed, so all brackets are displayed as text.
+		if ( $is_complete_page ) {
+			$content = sprintf(
+				'[mwform_complete_message]%s[/mwform_complete_message]',
+				str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $content )
+			);
+		}
 
 		return do_shortcode( $content );
 	}
@@ -217,10 +228,6 @@ class MW_WP_Form_Exec_Shortcode {
 		$content = $Parser->replace_for_complete_page( $content );
 		$content = apply_filters( 'mwform_complete_content_' . $this->form_key, $content, $this->Data );
 
-		$content = sprintf(
-			'[mwform_complete_message]%s[/mwform_complete_message]',
-			$content
-		);
 		return $content;
 	}
 
