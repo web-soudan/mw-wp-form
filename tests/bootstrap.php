@@ -2,6 +2,8 @@
 // Require composer dependencies.
 require_once dirname( dirname( __FILE__ ) ) . '/vendor/autoload.php';
 
+require_once __DIR__ . '/class-reset-static-instances.php';
+
 // If we're running in WP's build directory, ensure that WP knows that, too.
 if ( 'build' === getenv( 'LOCAL_DIR' ) ) {
 	define( 'WP_RUN_CORE_TESTS', true );
