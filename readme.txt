@@ -5,7 +5,7 @@ Tags: plugin, form, confirm, preview, shortcode, mail, chart, graph, html, conta
 Requires at least: 6.0
 Requires PHP: 8.0
 Tested up to: 6.4
-Stable tag: 5.1.10
+Stable tag: 5.2.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +82,7 @@ Do you have questions or issues with MW WP Form? Use these support channels appr
 == Changelog ==
 
 = 5.2.0 =
+* Security Tighten output processing on the complete and confirmation screens
 * Changed Attached files of inquiry data are now deleted when the inquiry data is permanently deleted (including emptying the trash and uninstalling). Moving inquiry data to the trash does not delete them.
 * Changed The [mwform_file] and [mwform_image] form tags can no longer be added to or changed in forms. Those already saved in a form continue to work, and others are removed when the form is saved.
 * Changed Removed [mwform_file] and [mwform_image] from the form tag generator
