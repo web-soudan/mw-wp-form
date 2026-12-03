@@ -210,6 +210,33 @@ class MWF_Functions {
 	}
 
 	/**
+	 * Delete attached files of the inquiry data.
+	 * Only attachments whose parent is the inquiry data are deleted.
+	 *
+	 * @param int $post_id Inquiry data post ID.
+	 * @return void
+	 */
+	public static function delete_contact_data_attachments( $post_id ) {
+		$post_type = get_post_type( $post_id );
+		if ( ! $post_type || ! self::is_contact_data_post_type( $post_type ) ) {
+			return;
+		}
+
+		$attachment_ids = get_children(
+			array(
+				'post_parent' => $post_id,
+				'post_type'   => 'attachment',
+				'post_status' => 'any',
+				'fields'      => 'ids',
+			)
+		);
+
+		foreach ( $attachment_ids as $attachment_id ) {
+			wp_delete_attachment( $attachment_id, true );
+		}
+	}
+
+	/**
 	 * Return true when correct file type.
 	 *
 	 * @param string $filepath Uploaded file path.
@@ -501,5 +528,37 @@ class MWF_Functions {
 			esc_html( $attribute_name ),
 			esc_attr( $attribute_value )
 		);
+	}
+
+	/**
+	 * Replace square brackets with character references so that they are displayed as text.
+	 * &#91; and &#93; are not used because do_shortcode() turns them back into brackets.
+	 *
+	 * @param string $string String.
+	 * @return string
+	 */
+	public static function escape_brackets( $string ) {
+		return str_replace( array( '[', ']' ), array( '&#091;', '&#093;' ), $string );
+	}
+
+	/**
+	 * Replace square brackets in HTML with character references so that they are displayed as text.
+	 * The contents of script and style elements are not changed.
+	 *
+	 * @param string $html HTML.
+	 * @return string
+	 */
+	public static function escape_brackets_in_html( $html ) {
+		$chunks = preg_split( '@(<script\b.*?</script\s*>|<style\b.*?</style\s*>)@is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( false === $chunks ) {
+			return $html;
+		}
+
+		foreach ( $chunks as $i => $chunk ) {
+			if ( 0 === $i % 2 ) {
+				$chunks[ $i ] = static::escape_brackets( $chunk );
+			}
+		}
+		return implode( '', $chunks );
 	}
 }

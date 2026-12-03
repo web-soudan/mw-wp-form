@@ -12,4 +12,7 @@
 			<directory prefix="test-" suffix=".php">./tests/</directory>
 		</testsuite>
 	</testsuites>
+	<extensions>
+		<extension class="MWF_Test_Reset_Static_Instances" />
+	</extensions>
 </phpunit>

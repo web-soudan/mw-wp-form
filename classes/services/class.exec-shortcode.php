@@ -87,6 +87,8 @@ class MW_WP_Form_Exec_Shortcode {
 
 		do_action( 'mwform_before_load_content_' . $this->form_key );
 
+		$is_complete_page = false;
+
 		if ( $this->_is_direct_access() ) {
 			$content = $this->_get_direct_access_error_page_content();
 		} elseif ( $this->Data->get_send_error() ) {
@@ -96,7 +98,8 @@ class MW_WP_Form_Exec_Shortcode {
 		} elseif ( 'confirm' === $this->view_flg ) {
 			$content = $this->_get_confirm_page_content();
 		} elseif ( 'complete' === $this->view_flg ) {
-			$content = $this->_get_complete_page_content();
+			$content          = $this->_get_complete_page_content();
+			$is_complete_page = true;
 		} else {
 			$content = '';
 		}
@@ -121,6 +124,11 @@ class MW_WP_Form_Exec_Shortcode {
 		// Sanitizes content for allowed HTML tags for post content.
 		$content = wp_kses_post( $content );
 
+		// Shortcodes in the complete message are not processed, so all brackets are displayed as text.
+		if ( $is_complete_page ) {
+			return $this->_mwform_complete_message( array(), MWF_Functions::escape_brackets( $content ) );
+		}
+
 		return do_shortcode( $content );
 	}
 
@@ -141,6 +149,11 @@ class MW_WP_Form_Exec_Shortcode {
 			$old_confirm_class  = $this->_get_old_confirm_class();
 			$class_by_style     = $this->_get_class_by_style();
 
+			// Brackets in the values are displayed as text.
+			$form_html = MWF_Functions::escape_brackets_in_html(
+				$Form->start() . do_shortcode( $content ) . $upload_file_hidden . $Form->end()
+			);
+
 			return sprintf(
 				'<div id="mw_wp_form_%s" class="mw_wp_form mw_wp_form_%s %s">
 					%s
@@ -148,7 +161,7 @@ class MW_WP_Form_Exec_Shortcode {
 				esc_attr( $this->form_key ),
 				esc_attr( $this->view_flg . ' ' . $old_confirm_class ),
 				$class_by_style,
-				$Form->start() . do_shortcode( $content ) . $upload_file_hidden . $Form->end()
+				$form_html
 			);
 		}
 	}
@@ -217,10 +230,6 @@ class MW_WP_Form_Exec_Shortcode {
 		$content = $Parser->replace_for_complete_page( $content );
 		$content = apply_filters( 'mwform_complete_content_' . $this->form_key, $content, $this->Data );
 
-		$content = sprintf(
-			'[mwform_complete_message]%s[/mwform_complete_message]',
-			$content
-		);
 		return $content;
 	}
 
