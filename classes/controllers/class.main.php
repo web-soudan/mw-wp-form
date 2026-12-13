@@ -122,7 +122,7 @@ class MW_WP_Form_Main_Controller {
 		 */
 		if ( ! empty( $_POST ) && ! empty( $_POST[ MWF_Config::NAME . '-form-id' ] ) ) {
 			$form_id = $_POST[ MWF_Config::NAME . '-form-id' ];
-			if ( MWF_Config::NAME !== get_post_type( $form_id ) ) {
+			if ( ! $this->_is_published_form( $form_id ) ) {
 				wp_safe_redirect( home_url() );
 				exit;
 			}
@@ -188,6 +188,21 @@ class MW_WP_Form_Main_Controller {
 			$this->_mwform_enqueue_scripts();
 
 		}
+	}
+
+	/**
+	 * Whether the posted form ID is a published form.
+	 * Only published forms are displayed by [mwform_formkey], so the others do not accept posted data.
+	 *
+	 * @param mixed $form_id Posted form ID.
+	 * @return bool
+	 */
+	protected function _is_published_form( $form_id ) {
+		if ( ! is_scalar( $form_id ) || ! preg_match( '/\A\d+\z/', (string) $form_id ) ) {
+			return false;
+		}
+
+		return MWF_Config::NAME === get_post_type( $form_id ) && 'publish' === get_post_status( $form_id );
 	}
 
 	/**
