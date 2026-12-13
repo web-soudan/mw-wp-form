@@ -909,5 +909,8 @@ Do you have questions or issues with MW WP Form? Use these support channels appr
 
 == Upgrade Notice ==
 
+= 5.2.1 =
+[mwform_file] and [mwform_image] now work only when they are written directly in the saved form content. Those added by filters (e.g. mwform_post_content_raw_{form_key}) or by other shortcodes are no longer displayed.
+
 = 5.2.0 =
 Attached files of inquiry data are now deleted when the inquiry data is permanently deleted. Download any files you need before deleting inquiry data. [mwform_file] and [mwform_image] can no longer be added to forms; those already saved keep working.

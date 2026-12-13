@@ -151,6 +151,62 @@ abstract class MW_WP_Form_Abstract_Form_Field {
 	}
 
 	/**
+	 * Whether this upload field ([mwform_file] or [mwform_image]) is written in the saved form content.
+	 * Since 5.2, upload fields can not be added, so the others are not displayed.
+	 *
+	 * @return bool
+	 */
+	protected function _is_saved_upload_field() {
+		return MW_WP_Form_Upload_Field_Restriction_Controller::is_saved_field(
+			MWF_Functions::get_form_id_from_form_key( $this->form_key ),
+			isset( $this->atts['name'] ) ? $this->atts['name'] : '',
+			$this->shortcode_name
+		);
+	}
+
+	/**
+	 * Return the key of the posted data and files of this upload field ([mwform_file] or [mwform_image]).
+	 *
+	 * The displayed form is sanitized by wp_kses_post(), so name="a&b" in the saved content is name="a&amp;b"
+	 * in $this->atts. Browsers decode it and send a&b, so the posted data is looked up by the decoded name.
+	 * The name is decoded only once, in the same way as is_saved_field().
+	 *
+	 * @return string
+	 */
+	protected function _get_upload_field_key() {
+		return MW_WP_Form_Upload_Field_Restriction_Controller::decode_name(
+			isset( $this->atts['name'] ) ? $this->atts['name'] : ''
+		);
+	}
+
+	/**
+	 * Return the name of the file that is uploaded for this upload field and kept in the temporary directory.
+	 *
+	 * @param bool $only_uploaded True to return only the file that is in the list of the uploaded files.
+	 * @return string Empty when there is no file.
+	 */
+	protected function _get_uploaded_file_name( $only_uploaded = false ) {
+		$key   = $this->_get_upload_field_key();
+		$value = $this->Data->get_raw( $key );
+		if ( empty( $value ) || ! is_string( $value ) ) {
+			return '';
+		}
+
+		if ( $only_uploaded ) {
+			$upload_file_keys = $this->Data->get_post_value_by_key( MWF_Config::UPLOAD_FILE_KEYS );
+			if ( ! is_array( $upload_file_keys ) || ! in_array( $key, $upload_file_keys, true ) ) {
+				return '';
+			}
+		}
+
+		// A RuntimeException is thrown when the name or the value can not be a path in the temporary directory.
+		$form_id  = MWF_Functions::get_form_id_from_form_key( $this->Data->get_form_key() );
+		$filepath = MW_WP_Form_Directory::generate_user_filepath( $form_id, $key, $value );
+
+		return $filepath && file_exists( $filepath ) ? $value : '';
+	}
+
+	/**
 	 * Return HTML of error message.
 	 *
 	 * @param  string $name Field name.

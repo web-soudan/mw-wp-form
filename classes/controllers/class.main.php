@@ -122,7 +122,7 @@ class MW_WP_Form_Main_Controller {
 		 */
 		if ( ! empty( $_POST ) && ! empty( $_POST[ MWF_Config::NAME . '-form-id' ] ) ) {
 			$form_id = $_POST[ MWF_Config::NAME . '-form-id' ];
-			if ( MWF_Config::NAME !== get_post_type( $form_id ) ) {
+			if ( ! $this->_is_published_form( $form_id ) ) {
 				wp_safe_redirect( home_url() );
 				exit;
 			}
@@ -188,6 +188,21 @@ class MW_WP_Form_Main_Controller {
 			$this->_mwform_enqueue_scripts();
 
 		}
+	}
+
+	/**
+	 * Whether the posted form ID is a published form.
+	 * Only published forms are displayed by [mwform_formkey], so the others do not accept posted data.
+	 *
+	 * @param mixed $form_id Posted form ID.
+	 * @return bool
+	 */
+	protected function _is_published_form( $form_id ) {
+		if ( ! is_scalar( $form_id ) || ! preg_match( '/\A\d+\z/', (string) $form_id ) ) {
+			return false;
+		}
+
+		return MWF_Config::NAME === get_post_type( $form_id ) && 'publish' === get_post_status( $form_id );
 	}
 
 	/**
@@ -373,37 +388,12 @@ class MW_WP_Form_Main_Controller {
 		wp_reset_postdata();
 
 		// ファイルアップロード可能な name を制限する
-		$permitted_file_keys = array();
-		preg_match_all(
-			'|\[mwform_image [^\]]*?\]|ms',
-			$content,
-			$image_matches
-		);
-		foreach ( $image_matches as $image_shortcodes ) {
-			foreach ( $image_shortcodes as $image_shortcode ) {
-				preg_match( '/name="([^"]+?)"/', $image_shortcode, $match );
-				if ( $match ) {
-					$permitted_file_keys[ $match[1] ] = $match[1];
-				}
-			}
-		}
-
-		preg_match_all(
-			'|\[mwform_file [^\]]*?\]|ms',
-			$content,
-			$file_matches
-		);
-		foreach ( $file_matches as $file_shortcodes ) {
-			foreach ( $file_shortcodes as $file_shortcode ) {
-				preg_match( '/name="([^"]+?)"/', $file_shortcode, $match );
-				if ( $match ) {
-					$permitted_file_keys[ $match[1] ] = $match[1];
-				}
-			}
-		}
+		// 実際に画面に表示される mwform_file / mwform_image のうち、
+		// 保存されているフォームの本文にそのまま書かれているものだけを対象にする
+		$permitted_file_keys = MW_WP_Form_Upload_Field_Restriction_Controller::get_accepted_field_names( $form_id, $content );
 
 		foreach ( $upload_files as $key => $file ) {
-			if ( $this->Validation->is_valid_field( $key ) && in_array( $key, $permitted_file_keys, true ) ) {
+			if ( $this->Validation->is_valid_field( $key ) && in_array( (string) $key, $permitted_file_keys, true ) ) {
 				$files[ $key ] = $file;
 			} elseif ( isset( $files[ $key ] ) ) {
 				unset( $files[ $key ] );
