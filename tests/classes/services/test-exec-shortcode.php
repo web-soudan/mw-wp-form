@@ -137,7 +137,7 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 	public function complete_page__brackets_in_message() {
 		$html = $this->_render_complete_page( '[mwform_test_sample] {name-1}', 'value-1' );
 		$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
-		$this->assertMatchesRegularExpression( '/&#0?91;mwform_test_sample&#0?93; value-1/', $html );
+		$this->assertMatchesRegularExpression( '/&#x5B;mwform_test_sample&#x5D; value-1/', $html );
 		$this->assertStringContainsString( 'class="mw_wp_form mw_wp_form_complete"', $html );
 	}
 
@@ -151,7 +151,7 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 		foreach ( $this->_values_with_brackets() as $value ) {
 			$html = $this->_render_complete_page( 'Reference: {name-1}', $value );
 			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
-			$this->assertMatchesRegularExpression( '/Reference: &(#091|#x5b);/', $html );
+			$this->assertMatchesRegularExpression( '/Reference: &#x5[Bb];/', $html );
 			$this->assertStringContainsString( '<!-- end .mw_wp_form --></div>', $html );
 			$this->assertStringNotContainsString( '[', $html );
 		}
@@ -169,7 +169,7 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 		foreach ( $this->_values_with_brackets() as $value ) {
 			$html = $this->_render_complete_page( 'Reference: {name-1}', $value );
 			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
-			$this->assertMatchesRegularExpression( '/Reference: &(#091|#x5b);/', $html );
+			$this->assertMatchesRegularExpression( '/Reference: &#x5[Bb];/', $html );
 			$this->assertStringNotContainsString( '[', $html );
 		}
 	}
@@ -197,6 +197,117 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Character references of brackets are displayed as text. The result does not depend on the version of WordPress.
+	 *
+	 * @test
+	 * @group complete_page
+	 */
+	public function complete_page__character_references_of_brackets_are_displayed_as_text() {
+		$cases = array(
+			array( 'Reference: {name-1}', '[mwform_test_sample]' ),
+			array( 'Reference: {name-1}', '&#91;mwform_test_sample&#93;' ),
+			array( 'Reference: &#91;mwform_test_sample&#93; {name-1}', 'value-1' ),
+		);
+
+		foreach ( $cases as $case ) {
+			$html = $this->_render_in_content(
+				function () use ( $case ) {
+					return $this->_render_complete_page( $case[0], $case[1] );
+				}
+			);
+			$this->assertStringNotContainsString( '&#91;', $html );
+			$this->assertStringNotContainsString( '&#93;', $html );
+			$this->assertStringNotContainsString( '[', $html );
+			$this->assertStringContainsString( '&#x5B;mwform_test_sample&#x5D;', $html );
+
+			// The output can be processed again, e.g. by themes.
+			$html = do_shortcode( do_shortcode( $html ) );
+			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
+			$this->assertStringContainsString( '&#x5B;mwform_test_sample&#x5D;', $html );
+		}
+	}
+
+	/**
+	 * Brackets are displayed as text when the output is sanitized again by another shortcode.
+	 *
+	 * @test
+	 * @group complete_page
+	 */
+	public function complete_page__brackets_in_value_in_sanitizing_shortcode() {
+		add_shortcode(
+			'mwform_test_wrapper',
+			function ( $attributes, $content ) {
+				return wp_kses_post( do_shortcode( $content ) );
+			}
+		);
+
+		foreach ( $this->_values_with_brackets() as $value ) {
+			add_shortcode(
+				'mwform_test_formkey',
+				function () use ( $value ) {
+					return $this->_render_complete_page( 'Reference: {name-1}', $value );
+				}
+			);
+			$html = do_shortcode( '[mwform_test_wrapper][mwform_test_formkey][/mwform_test_wrapper]' );
+			$this->assertStringNotContainsString( '[', $html, $value );
+
+			$html = do_shortcode( $html . '[mwform_test_sample]' );
+			$this->assertSame( 1, substr_count( $html, 'SAMPLE-OUTPUT' ), $value );
+		}
+
+		remove_shortcode( 'mwform_test_formkey' );
+		remove_shortcode( 'mwform_test_wrapper' );
+	}
+
+	/**
+	 * Brackets added by the mwform_complete_content filter are displayed as text.
+	 *
+	 * @test
+	 * @group complete_page
+	 */
+	public function complete_page__brackets_added_by_filter_in_content() {
+		$callback = function ( $content ) {
+			return $content . '&#91;mwform_test_sample&#93;[mwform_test_sample]';
+		};
+		add_filter( 'mwform_complete_content_' . $this->form_key, $callback );
+
+		$html = $this->_render_in_content(
+			function () {
+				return $this->_render_complete_page( 'Reference: {name-1}', 'value-1' );
+			},
+			true
+		);
+
+		remove_filter( 'mwform_complete_content_' . $this->form_key, $callback );
+
+		$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
+		$this->assertStringContainsString( '&#x5B;mwform_test_sample&#x5D;&#x5B;mwform_test_sample&#x5D;', $html );
+	}
+
+	/**
+	 * Character references of brackets in values are displayed as text on the input and confirm page.
+	 *
+	 * @test
+	 * @group form_page
+	 */
+	public function form_page__character_references_in_value_in_content() {
+		foreach ( array( 'input', 'confirm' ) as $view_flg ) {
+			foreach ( array( '&#91;mwform_test_sample&#93;', '&#091;mwform_test_sample&#093;', '&#x5b;mwform_test_sample&#x5d;', '&lbrack;mwform_test_sample&rbrack;' ) as $value ) {
+				$html = $this->_render_in_content(
+					function () use ( $view_flg, $value ) {
+						return $this->_render_form_page( $view_flg, $value );
+					},
+					true
+				);
+				$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
+				$this->assertDoesNotMatchRegularExpression( '/&#0*9[13];/', $html );
+				$this->assertStringNotContainsString( '[', $html );
+				$this->assertStringContainsString( 'mwform_test_sample', $html );
+			}
+		}
+	}
+
+	/**
 	 * Brackets written in the complete message are displayed as text when the page is rendered in the content.
 	 *
 	 * @test
@@ -211,7 +322,7 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 				$run_twice
 			);
 			$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
-			$this->assertStringContainsString( '&#091;mwform_test_sample&#093; value-1', $html );
+			$this->assertStringContainsString( '&#x5B;mwform_test_sample&#x5D; value-1', $html );
 		}
 	}
 
@@ -233,12 +344,12 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 					);
 					$this->assertStringNotContainsString( 'SAMPLE-OUTPUT', $html );
 					$this->assertStringContainsString( 'class="mw_wp_form mw_wp_form_' . $view_flg, $html );
-					$this->assertStringContainsString( 'value="&#091;mwform_test_sample&#093;', $html );
+					$this->assertStringContainsString( 'value="&#x5B;mwform_test_sample&#x5D;', $html );
 					$this->assertStringNotContainsString( '[', $html );
 					if ( 'confirm' === $view_flg ) {
-						$this->assertMatchesRegularExpression( '@<p>&#091;mwform_test_sample&#093;(&#091;/mwform_test_sample&#093;)?\s*<input type="hidden" name="name-1"@', $html );
+						$this->assertMatchesRegularExpression( '@<p>&#x5B;mwform_test_sample&#x5D;(&#x5B;/mwform_test_sample&#x5D;)?\s*<input type="hidden" name="name-1"@', $html );
 					} else {
-						$this->assertMatchesRegularExpression( '@<textarea[^>]*>&#091;mwform_test_sample&#093;@', $html );
+						$this->assertMatchesRegularExpression( '@<textarea[^>]*>&#x5B;mwform_test_sample&#x5D;@', $html );
 					}
 				}
 			}
@@ -256,6 +367,7 @@ class MW_WP_Form_Exec_Shortcode_Test extends WP_UnitTestCase {
 			'&#91;/mwform_complete_message&#93;&#91;mwform_test_sample&#93;',
 			'&#x5b;/mwform_complete_message&#x5d;&#x5b;mwform_test_sample&#x5d;',
 			'&#091;mwform_test_sample&#093;',
+			'&#0091;mwform_test_sample&#0093;',
 		);
 	}
 }

@@ -532,13 +532,23 @@ class MWF_Functions {
 
 	/**
 	 * Replace square brackets with character references so that they are displayed as text.
-	 * &#91; and &#93; are not used because do_shortcode() turns them back into brackets.
+	 *
+	 * &#x5B; and &#x5D; are used because do_shortcode() and wp_kses() keep them as they are
+	 * in all supported versions of WordPress. The decimal character references of brackets
+	 * that are already in the string are unified to them too.
 	 *
 	 * @param string $string String.
 	 * @return string
 	 */
 	public static function escape_brackets( $string ) {
-		return str_replace( array( '[', ']' ), array( '&#091;', '&#093;' ), $string );
+		$escaped = preg_replace(
+			array( '/\[|&#0*+91;/', '/\]|&#0*+93;/' ),
+			array( '&#x5B;', '&#x5D;' ),
+			(string) $string
+		);
+
+		// Nothing is returned when the regular expression fails, so that a string that is not escaped is never displayed.
+		return is_string( $escaped ) ? $escaped : '';
 	}
 
 	/**
@@ -551,7 +561,8 @@ class MWF_Functions {
 	public static function escape_brackets_in_html( $html ) {
 		$chunks = preg_split( '@(<script\b.*?</script\s*>|<style\b.*?</style\s*>)@is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
 		if ( false === $chunks ) {
-			return $html;
+			// The script and style elements could not be found, so the whole HTML is escaped.
+			return static::escape_brackets( $html );
 		}
 
 		foreach ( $chunks as $i => $chunk ) {

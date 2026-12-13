@@ -104,12 +104,17 @@ class MWF_Functions_Test extends WP_UnitTestCase {
 	 * @return array Attachment ID and file path.
 	 */
 	protected function _create_attachment( $parent_id ) {
-		$upload = wp_upload_bits( 'mwform-' . wp_generate_password( 8, false ) . '.txt', null, 'test' );
+		// An image is used, because it is an allowed file type on every site (e.g. txt is not allowed on old multisite).
+		$upload = wp_upload_bits(
+			'mwform-' . wp_generate_password( 8, false ) . '.png',
+			null,
+			base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' )
+		);
 		$this->assertEmpty( $upload['error'] );
 
 		$attachment_id = wp_insert_attachment(
 			array(
-				'post_mime_type' => 'text/plain',
+				'post_mime_type' => 'image/png',
 				'post_title'     => 'file',
 				'post_status'    => 'inherit',
 			),
@@ -259,9 +264,20 @@ class MWF_Functions_Test extends WP_UnitTestCase {
 	 * @group escape_brackets
 	 */
 	public function escape_brackets() {
-		$this->assertSame( '&#091;a&#093; &#091;/a&#093;', MWF_Functions::escape_brackets( '[a] [/a]' ) );
+		$this->assertSame( '&#x5B;a&#x5D; &#x5B;/a&#x5D;', MWF_Functions::escape_brackets( '[a] [/a]' ) );
 		$this->assertSame( 'value-1', MWF_Functions::escape_brackets( 'value-1' ) );
-		$this->assertSame( '&#091;a&#093;', do_shortcode( MWF_Functions::escape_brackets( '[a]' ) ) );
+		$this->assertSame( '&#x5B;a&#x5D;', do_shortcode( MWF_Functions::escape_brackets( '[a]' ) ) );
+
+		// Decimal character references of brackets are replaced too.
+		$this->assertSame( '&#x5B;a&#x5D; &#x5B;/a&#x5D;', MWF_Functions::escape_brackets( '&#91;a&#93; &#91;/a&#93;' ) );
+		$this->assertSame( '&#x5B;a&#x5D;', MWF_Functions::escape_brackets( '&#091;a&#093;' ) );
+		$this->assertSame( '&#x5B;a&#x5D;', MWF_Functions::escape_brackets( '&#0091;a&#0093;' ) );
+		$this->assertSame( '&#x5B;a&#x5D; &#x5b;a&#x5d;', MWF_Functions::escape_brackets( '&#x5B;a&#x5D; &#x5b;a&#x5d;' ) );
+		$this->assertSame( '&amp;#91; &#191; &#9;', MWF_Functions::escape_brackets( '&amp;#91; &#191; &#9;' ) );
+		$this->assertSame(
+			'<p>&#x5B;a&#x5D;</p>',
+			do_shortcode( do_shortcode( MWF_Functions::escape_brackets( '<p>&#91;a&#93;</p>' ) ) )
+		);
 	}
 
 	/**
@@ -270,13 +286,72 @@ class MWF_Functions_Test extends WP_UnitTestCase {
 	 */
 	public function escape_brackets_in_html() {
 		$this->assertSame(
-			'<p>&#091;a&#093;</p><input name="a&#091;data&#093;" value="&#091;b&#093;" />',
+			'<p>&#x5B;a&#x5D;</p><input name="a&#x5B;data&#x5D;" value="&#x5B;b&#x5D;" />',
 			MWF_Functions::escape_brackets_in_html( '<p>[a]</p><input name="a[data]" value="[b]" />' )
 		);
 		$this->assertSame(
-			'&#091;a&#093;<script>var a = [1];</script>&#091;b&#093;<STYLE>a[href] {}</STYLE>&#091;c&#093;',
+			'&#x5B;a&#x5D;<script>var a = [1];</script>&#x5B;b&#x5D;<STYLE>a[href] {}</STYLE>&#x5B;c&#x5D;',
 			MWF_Functions::escape_brackets_in_html( '[a]<script>var a = [1];</script>[b]<STYLE>a[href] {}</STYLE>[c]' )
 		);
 		$this->assertSame( 'value-1', MWF_Functions::escape_brackets_in_html( 'value-1' ) );
+		$this->assertSame(
+			'<p>&#x5B;a&#x5D;</p><script>var a = [1];</script>',
+			MWF_Functions::escape_brackets_in_html( '<p>&#91;a&#93;</p><script>var a = [1];</script>' )
+		);
+	}
+
+	/**
+	 * Brackets are never returned as they are, even when the regular expressions fail.
+	 *
+	 * @test
+	 * @group escape_brackets
+	 */
+	public function escape_brackets__brackets_are_not_returned_when_regular_expressions_fail() {
+		$html = '<p>[a]</p><script>var a = [1];</script><p>&#91;b&#93; &#00091;c&#0093;</p>';
+
+		$this->assertSame(
+			'<p>&#x5B;a&#x5D;</p><script>var a = [1];</script><p>&#x5B;b&#x5D; &#x5B;c&#x5D;</p>',
+			MWF_Functions::escape_brackets_in_html( $html )
+		);
+
+		$backtrack_limit = ini_set( 'pcre.backtrack_limit', '1' );
+		$recursion_limit = ini_set( 'pcre.recursion_limit', '1' );
+		$escaped_html    = MWF_Functions::escape_brackets_in_html( $html . str_repeat( '<script', 100 ) );
+		$escaped         = MWF_Functions::escape_brackets( str_repeat( '&#0000000091;x] ', 100 ) );
+		$has_failed      = false === preg_split( '@(<script\b.*?</script\s*>|<style\b.*?</style\s*>)@is', $html . str_repeat( '<script', 100 ) );
+		ini_set( 'pcre.backtrack_limit', $backtrack_limit );
+		ini_set( 'pcre.recursion_limit', $recursion_limit );
+
+		$this->assertTrue( $has_failed, 'The regular expression must fail in this test.' );
+		foreach ( array( $escaped_html, $escaped ) as $string ) {
+			$this->assertIsString( $string );
+			$this->assertStringNotContainsString( '[', $string );
+			$this->assertStringNotContainsString( ']', $string );
+			$this->assertDoesNotMatchRegularExpression( '/&#0*9[13];/', $string );
+		}
+	}
+
+	/**
+	 * An empty string is returned when the regular expression of escape_brackets() fails.
+	 * It fails only without JIT (php -d pcre.jit=0), so the result is the escaped string when JIT is enabled.
+	 *
+	 * @test
+	 * @group escape_brackets
+	 */
+	public function escape_brackets__empty_string_is_returned_when_regular_expression_fails() {
+		$string = str_repeat( '[a] &#0000000091;b&#93; ', 100 );
+
+		$backtrack_limit = ini_set( 'pcre.backtrack_limit', '1' );
+		$escaped         = MWF_Functions::escape_brackets( $string );
+		$has_failed      = PREG_NO_ERROR !== preg_last_error();
+		ini_set( 'pcre.backtrack_limit', $backtrack_limit );
+
+		$this->assertSame(
+			$has_failed ? '' : str_repeat( '&#x5B;a&#x5D; &#x5B;b&#x5D; ', 100 ),
+			$escaped
+		);
+		if ( ! ini_get( 'pcre.jit' ) ) {
+			$this->assertTrue( $has_failed, 'The regular expression must fail without JIT.' );
+		}
 	}
 }
