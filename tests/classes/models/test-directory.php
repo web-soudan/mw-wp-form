@@ -78,6 +78,22 @@ class MW_WP_Form_Directory_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A name of digits is an integer when it is a key of an array like $_FILES.
+	 *
+	 * @test
+	 * @group generate_user_file_dirpath
+	 */
+	public function generate_user_file_dirpath_should_accept_integer_name() {
+		MW_WP_Form_Csrf::save_token();
+		$form_id = $this->_create_form();
+
+		$this->assertSame(
+			MW_WP_Form_Directory::generate_user_file_dirpath( $form_id, '123' ),
+			MW_WP_Form_Directory::generate_user_file_dirpath( $form_id, 123 )
+		);
+	}
+
+	/**
 	 * @test
 	 * @group generate_user_file_dirpath
 	 */
