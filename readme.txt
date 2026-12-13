@@ -5,7 +5,7 @@ Tags: plugin, form, confirm, preview, shortcode, mail, chart, graph, html, conta
 Requires at least: 6.0
 Requires PHP: 8.0
 Tested up to: 6.4
-Stable tag: 5.2.0
+Stable tag: 5.2.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,15 @@ Do you have questions or issues with MW WP Form? Use these support channels appr
 5. Supports chart display of saved inquiry data.
 
 == Changelog ==
+
+= 5.2.1 =
+* Security Tighten output processing on the complete and confirmation screens
+* Security Tighten the handling of the [mwform_file] and [mwform_image] form tags
+* Changed [mwform_file] and [mwform_image] now work only when they are written in the saved form content. Those added by filters (e.g. mwform_post_content_raw_{form_key}) or by other shortcodes are no longer displayed.
+* Changed Forms that are not published no longer accept submissions.
+* Changed When the form content can not be checked, the changes to the form content are not saved and a notice is displayed.
+* Fixed a bug that files of [mwform_file] and [mwform_image] were not saved when the name consists only of digits.
+* Fixed a bug that the file name was not displayed on the confirmation screen when the name of [mwform_file] or [mwform_image] contains characters such as &.
 
 = 5.2.0 =
 * Security Tighten output processing on the complete and confirmation screens
